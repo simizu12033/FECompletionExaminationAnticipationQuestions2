@@ -162,6 +162,44 @@ function escapeText(text) {
   return text.replace(/[&<>]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[char]);
 }
 
+function renderDiagram({ title, kind, cells }) {
+  let content;
+  if (kind === "truth") {
+    const [headers, ...rows] = cells;
+    content = '<table class="diagram-table"><thead><tr>'
+      + headers.map(text => '<th scope="col">' + escapeText(text) + '</th>').join("")
+      + '</tr></thead><tbody>' + rows.map(row => '<tr>'
+        + row.map(text => '<td>' + escapeText(text) + '</td>').join("") + '</tr>').join("")
+      + '</tbody></table>';
+  } else if (kind === "bar") {
+    content = '<div class="diagram-stack" aria-hidden="true">'
+      + cells.map(([, width]) => '<span style="flex-basis:' + Number(width) + '%"></span>').join("")
+      + '</div><ul class="diagram-key">'
+      + cells.map(([label, width]) => '<li>' + escapeText(label) + '（' + Number(width) + '%）</li>').join("") + '</ul>';
+  } else if (kind === "pareto") {
+    content = '<ul class="diagram-bars">' + cells.map(([label, count, cumulative]) =>
+      '<li><div><b>' + escapeText(label) + '</b><span>' + Number(count) + '件 · 累積 '
+      + escapeText(cumulative) + '</span></div><div class="diagram-track" aria-hidden="true">'
+      + '<span style="width:' + Number(count) + '%"></span></div></li>').join("") + '</ul>';
+  } else if (kind === "gantt") {
+    content = '<table class="diagram-gantt"><thead><tr><th scope="col">日</th>'
+      + [1, 2, 3, 4, 5].map(day => '<th scope="col">' + day + '</th>').join("")
+      + '</tr></thead><tbody>' + cells.map(([label, start, end]) => '<tr><th scope="row">' + escapeText(label) + '</th>'
+        + [1, 2, 3, 4, 5].map(day => {
+          if (day < Number(start) || day > Number(end)) return '<td></td>';
+          if (start === end) return '<td class="milestone"><span aria-hidden="true">◆</span><span class="sr-only">節目</span></td>';
+          return '<td class="scheduled"><span class="sr-only">実施</span></td>';
+        }).join("") + '</tr>').join("") + '</tbody></table>';
+  } else {
+    const tag = kind === "flow" || kind === "range" ? "ol" : "ul";
+    content = '<' + tag + ' class="diagram-nodes">'
+      + cells.map(([label, text]) => '<li><b>' + escapeText(label)
+        + '</b><span>' + escapeText(text) + '</span></li>').join("") + '</' + tag + '>';
+  }
+  return '<figure class="explanation-diagram diagram-' + kind + '"><figcaption>'
+    + escapeText(title) + '</figcaption>' + content + '</figure>';
+}
+
 function renderQuestion() {
   const q = getQuestion(session.current);
   const reveal = session.finished || session.checked[q.id];
@@ -179,6 +217,7 @@ function renderQuestion() {
   const feedback = reveal ? '<section class="feedback" id="feedback" tabindex="-1"><h2>' + status
     + '　正答 ' + q.answer + '</h2><p class="answer-text">'
     + escapeText(q.choices[labels.indexOf(q.answer)]) + '</p><h3>' + escapeText(q.title) + '</h3>'
+    + renderDiagram(q.diagram)
     + '<p class="guide">' + escapeText(q.guide) + '</p>'
     + (q.id === 60 ? '<p class="note"><a href="https://www.jftc.go.jp/toriteki/toriteki_ryuijiko/">公正取引委員会の取適法の案内</a></p>' : "")
     + '<details><summary>' + (q.id === 60 ? '原本の詳細解説（旧下請法）' : '詳しい解説・選択肢の考察') + '</summary>'
