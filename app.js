@@ -163,8 +163,12 @@ function renderQuestion() {
   }).join("");
   const status = isCorrect(q.id) ? "正解" : picked ? "不正解" : "未回答";
   const feedback = reveal ? '<section class="feedback" id="feedback" tabindex="-1"><h2>' + status
-    + '　正答 ' + q.answer + '</h2><h3>' + escapeText(q.title) + '</h3>'
-    + q.explanation.map(p => '<p>' + escapeText(p) + '</p>').join("") + '</section>' : "";
+    + '　正答 ' + q.answer + '</h2><p class="answer-text">'
+    + escapeText(q.choices[labels.indexOf(q.answer)]) + '</p><h3>' + escapeText(q.title) + '</h3>'
+    + '<p class="guide">' + escapeText(q.guide) + '</p>'
+    + (q.id === 60 ? '<p class="note"><a href="https://www.jftc.go.jp/toriteki/toriteki_ryuijiko/">公正取引委員会の取適法の案内</a></p>' : "")
+    + '<details><summary>' + (q.id === 60 ? '原本の詳細解説（旧下請法）' : '詳しい解説・選択肢の考察') + '</summary>'
+    + q.explanation.map(p => '<p>' + escapeText(p) + '</p>').join("") + '</details></section>' : "";
   const next = index === ids.length - 1 ? "" : '<button data-id="' + ids[index + 1] + '">次の問題</button>';
   return '<div class="layout"><article class="panel"><div class="topline"><small>' + q.category + '</small><small>'
     + (index + 1) + ' / ' + ids.length + '</small></div><h1 id="question-title" tabindex="-1">問 ' + q.id + '</h1>'
