@@ -12,6 +12,8 @@ try {
 } catch {
   storageFailed = true;
 }
+// Preserve the first completed exam even if the learner starts another one.
+let examCompleted = Boolean(records.examCompleted || records.exam?.finished);
 let mode;
 let session;
 let showingResult = false;
@@ -37,6 +39,8 @@ function goHome() {
 }
 
 function openMode(nextMode, ids = allIds, replace = false) {
+  if (nextMode !== "exam" && !examCompleted) return;
+  if (nextMode === "exam" && examCompleted) records.examCompleted = true;
   mode = nextMode;
   if (replace || !records[mode]) {
     records[mode] = {
@@ -56,6 +60,10 @@ function openMode(nextMode, ids = allIds, replace = false) {
 }
 
 function finish(expired = false) {
+  if (mode === "exam") {
+    examCompleted = true;
+    records.examCompleted = true;
+  }
   session.finished = true;
   session.expired = expired;
   showingResult = true;
@@ -82,16 +90,21 @@ function dialog(title, message, confirmLabel, onConfirm) {
 }
 
 function renderHome() {
-  const cards = ["exam", "practice", ...(records.retry ? ["retry"] : [])].map(key => {
+  const available = examCompleted ? ["exam", "practice"] : ["exam"];
+  const cards = available.map(key => {
     const record = records[key];
     const description = {
       exam: "全60問を90分で解きます。採点後に正答と解説を確認できます。",
-      practice: "時間制限なしで、解答を確定するたびに正誤と解説を確認できます。",
-      retry: "採点後に選んだ誤答・未回答の問題を解き直します。"
+      practice: "時間制限なしで、答え合わせのたびに解説を確認できます。"
     }[key];
     const label = record?.finished ? "結果を見る" : record ? "続きから" : key === "exam" ? "模擬試験を始める" : "練習を始める";
+    const retry = key === "practice" && records.retry
+      ? '<button data-mode="retry">復習問題の' + (records.retry.finished ? '結果を見る' : '続きから') + '</button>'
+      : "";
+    const unlockNote = !examCompleted ? '<p class="muted">初回の採点が終わると「1問ずつ練習」が使えます。</p>' : "";
     return '<section class="panel"><h2>' + modeNames[key] + '</h2><p class="muted">' + description
-      + '</p><div class="actions"><button class="primary" data-mode="' + key + '">' + label + '</button></div></section>';
+      + '</p>' + unlockNote + '<div class="actions"><button class="primary" data-mode="' + key + '">' + label
+      + '</button>' + retry + '</div></section>';
   }).join("");
   return '<section class="hero"><p class="tag">予想模擬問題集 第2回</p><h1 tabindex="-1">FE修了試験 問題演習</h1>'
     + '<p>テクノロジ・マネジメント・ストラテジの3分野を演習できます。</p>'
@@ -113,7 +126,8 @@ function renderResult() {
     + '<p>正答率 ' + Math.round(correct / total * 100) + '%　未回答 ' + unanswered + ' 問</p>'
     + (mode === "exam" ? '<p>この模擬試験の目安（36問正解）' + (correct >= 36 ? 'を達成しました。' : 'まであと ' + (36 - correct) + ' 問です。') + '</p>' : "")
     + '<ul class="breakdown">' + rows + '</ul><div class="actions">'
-    + '<button class="primary" data-action="review">全問の解説を見る</button>'
+    + (mode === "exam" ? '<button class="primary" data-mode="practice">1問ずつ練習へ</button>' : "")
+    + '<button data-action="review">全問の解説を見る</button>'
     + (correct < total ? '<button data-action="review-missed">誤答・未回答を見る</button><button data-action="retry">誤答・未回答を解き直す</button>' : "")
     + '<button data-action="restart">もう一度解く</button></div></section>';
 }
